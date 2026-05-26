@@ -16,12 +16,14 @@ pub type OrderIndex = HashMap<OrderId, OrderLocator>;
 
 /// Bid -> Willing to pay this much
 /// Ask -> Willing to sell for this much
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub enum Side {
     Bid,
     Ask,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub enum OrderStatus {
     Active,
@@ -61,4 +63,38 @@ pub struct OrderBook {
     pub bid: PriceLevel,
     pub ask: PriceLevel,
     pub order_idx: OrderIndex,
+}
+
+impl OrderBook {
+    pub fn new() -> OrderBook {
+        Self {
+            bid: BTreeMap::new(),
+            ask: BTreeMap::new(),
+            order_idx: HashMap::new(),
+        }
+    }
+
+    pub fn place_order(&mut self, order: Order) {
+        let side = order.side;
+        let price = order.price;
+        let order_id = order.order_id;
+
+        let book_side = match side {
+            Side::Bid => &mut self.bid,
+            Side::Ask => &mut self.ask,
+        };
+
+        let queue = book_side.entry(order.price).or_insert_with(VecDeque::new);
+        let queue_index = queue.len();
+        queue.push_back(order);
+
+        self.order_idx.insert(
+            order_id,
+            OrderLocator {
+                side,
+                price,
+                queue_index,
+            },
+        );
+    }
 }
